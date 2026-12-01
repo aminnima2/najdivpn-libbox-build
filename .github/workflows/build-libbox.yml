@@ -16,13 +16,13 @@ env:
 jobs:
   build:
     runs-on: ubuntu-22.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
-      - name: Checkout sing-box
+      - name: Checkout sing-box v1.12.25
         uses: actions/checkout@v4
         with:
           repository: SagerNet/sing-box
-          ref: v1.10.7
+          ref: v1.12.25
           path: sing-box
 
       - name: Setup Go
@@ -36,35 +36,32 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Prepare Android SDK + NDK
+      - name: Prepare Android SDK + NDK r28
         run: |
           echo "ANDROID_HOME=$ANDROID_HOME"
-          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
           SDKM=""
           for c in "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "$ANDROID_HOME/tools/bin/sdkmanager" "$(command -v sdkmanager || true)"; do
             if [ -n "$c" ] && [ -x "$c" ]; then SDKM="$c"; break; fi
           done
           echo "Using sdkmanager: $SDKM"
-          NDK_DIR="$(ls -d "$ANDROID_HOME"/ndk/* 2>/dev/null | sort -V | tail -1 || true)"
-          if [ -z "$NDK_DIR" ]; then
-            echo "No preinstalled NDK; installing r26"
+          mkdir -p "$ANDROID_HOME/licenses"
+          printf "\n24333f8a63b6825ea9c5514f83c2829b004d1fee" > "$ANDROID_HOME/licenses/android-sdk-license"
+          NDK_DIR="$ANDROID_HOME/ndk/28.0.13004108"
+          if [ ! -f "$NDK_DIR/source.properties" ]; then
+            echo "Installing NDK r28 (28.0.13004108)"
             yes | "$SDKM" --licenses >/dev/null 2>&1 || true
-            "$SDKM" "ndk;26.1.10909125"
-            NDK_DIR="$ANDROID_HOME/ndk/26.1.10909125"
+            "$SDKM" "ndk;28.0.13004108"
           fi
+          test -f "$NDK_DIR/source.properties"
           echo "NDK_DIR=$NDK_DIR"
-          ls "$NDK_DIR" | head
           echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_ROOT=$NDK_DIR" >> "$GITHUB_ENV"
 
-      - name: Install gomobile (sagernet fork)
+      - name: Install gomobile (sagernet fork v0.1.8)
         run: |
-          go install github.com/sagernet/gomobile/cmd/gomobile@v0.1.4
-          go install github.com/sagernet/gomobile/cmd/gobind@v0.1.4
+          go install github.com/sagernet/gomobile/cmd/gomobile@v0.1.8
+          go install github.com/sagernet/gomobile/cmd/gobind@v0.1.8
           echo "$HOME/go/bin" >> "$GITHUB_PATH"
-
-      - name: gomobile init
-        run: gomobile init
 
       - name: Build libbox.aar
         working-directory: sing-box
@@ -76,7 +73,7 @@ jobs:
       - name: Upload libbox.aar
         uses: actions/upload-artifact@v4
         with:
-          name: libbox-aar
+          name: libbox-aar-1.12.25
           path: sing-box/libbox.aar
           if-no-files-found: error
           retention-days: 14
@@ -84,7 +81,7 @@ jobs:
       - name: Release libbox.aar
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: libbox-1.10.7
-          name: libbox.aar (sing-box 1.10.7)
+          tag_name: libbox-1.12.25
+          name: libbox.aar (sing-box 1.12.25)
           files: sing-box/libbox.aar
           make_latest: true
